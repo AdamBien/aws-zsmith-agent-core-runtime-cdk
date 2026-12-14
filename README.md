@@ -17,10 +17,10 @@ Java 25, Maven, Docker, AWS CDK CLI, AWS credentials with a [bootstrapped](https
 ## Build and Deploy
 
 ```
-./buildAndDeploy.sh
+./buildAndDeployDontAsk.sh
 ```
 
-Builds `agent.jar`, then deploys the CDK stack — the container image is built and pushed during `cdk deploy`. Use `buildAndDeployDontAsk.sh` to skip approval prompts, `cdk/destroy.sh` to tear down.
+Builds `agent.jar`, then deploys the CDK stack without approval prompts — the container image is built and pushed during `cdk deploy`. Use `cdk/destroy.sh` to tear down.
 
 ## System Tests
 
@@ -34,12 +34,26 @@ The tests read the runtime ARN from `cdk/target/cdk-outputs.json` (written on de
 
 The target region is set in [cdk/app.properties](cdk/app.properties) (`stack.props.region`).
 
-The agent calls its model through Amazon Bedrock with a [Bedrock API key](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html), read at startup from a Parameter Store SecureString in the stack's region. Create it once, before the first invocation:
+### LLM
+
+zsmith's LLM settings live in [agent/app.properties](agent/app.properties), which is copied into the container image:
+
+```
+llm.provider=bedrock
+bedrock.region=us-east-1
+claude.model=global.amazon.ergo-1.0
+```
+
+- `llm.provider` — selects zsmith's [Amazon Bedrock Mantle](https://github.com/AdamBien/zsmith#amazon-bedrock-mantle) client.
+- `bedrock.region` — a region where Bedrock Mantle offers the model; independent of the stack's region.
+- `claude.model` — a model the account has access to in that region.
+
+The secret `bedrock.api.key` is not part of that file. The agent calls its model with a [Bedrock API key](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html), read at startup from a Parameter Store SecureString in the stack's region. Create it once, before the first invocation:
 
 ```
 aws ssm put-parameter --region eu-central-1 --name /timeagent/bedrock.api.key --type SecureString --value bedrock-api-...
 ```
 
-The Bedrock region and the model are set in [agent/app.properties](agent/app.properties) (`bedrock.region`, `claude.model`); the account needs access to that model in that region.
-
 The stack grants the runtime's execution role read access to that parameter and passes its ARN as `BEDROCK_API_KEY_PARAMETER`. The agent reads the key once, when the runtime starts: after changing the value, redeploy or wait for a new runtime session.
+
+For a local run, `BEDROCK_API_KEY_PARAMETER` is unset and the key comes from your own configuration: `bedrock.api.key` in `~/.zsmith/app.properties` or as a `-D` system property.
