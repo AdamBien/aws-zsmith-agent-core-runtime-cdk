@@ -33,3 +33,13 @@ The tests read the runtime ARN from `cdk/target/cdk-outputs.json` (written on de
 ## Configuration
 
 The target region is set in [cdk/app.properties](cdk/app.properties) (`stack.props.region`).
+
+The agent calls its model through Amazon Bedrock with a [Bedrock API key](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html), read at startup from a Parameter Store SecureString in the stack's region. Create it once, before the first invocation:
+
+```
+aws ssm put-parameter --region eu-central-1 --name /timeagent/bedrock.api.key --type SecureString --value bedrock-api-...
+```
+
+The Bedrock region and the model are set in [agent/app.properties](agent/app.properties) (`bedrock.region`, `claude.model`); the account needs access to that model in that region.
+
+The stack grants the runtime's execution role read access to that parameter and passes its ARN as `BEDROCK_API_KEY_PARAMETER`. The agent reads the key once, when the runtime starts: after changing the value, redeploy or wait for a new runtime session.

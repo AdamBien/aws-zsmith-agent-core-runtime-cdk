@@ -22,7 +22,9 @@ public @interface Requirement {
         /// The BC shall run the runtime under a least-privilege execution role.
         R1_3("R1.3", "The BC shall run the runtime under a least-privilege execution role."),
         /// The BC shall expose the provisioned runtime's identity as a deployment output.
-        R1_4("R1.4", "The BC shall expose the provisioned runtime's identity as a deployment output.");
+        R1_4("R1.4", "The BC shall expose the provisioned runtime's identity as a deployment output."),
+        /// The BC shall grant the runtime read access to the LLM API key held in the secret parameter store and tell the runtime where to find it.
+        R1_5("R1.5", "The BC shall grant the runtime read access to the LLM API key held in the secret parameter store and tell the runtime where to find it.");
 
         private final String id;
         private final String statement;

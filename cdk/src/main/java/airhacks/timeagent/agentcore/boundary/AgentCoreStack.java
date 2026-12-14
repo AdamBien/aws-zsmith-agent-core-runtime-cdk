@@ -4,8 +4,10 @@ import static airhacks.timeagent.agentcore.Requirement.Rn.R1_1;
 import static airhacks.timeagent.agentcore.Requirement.Rn.R1_2;
 import static airhacks.timeagent.agentcore.Requirement.Rn.R1_3;
 import static airhacks.timeagent.agentcore.Requirement.Rn.R1_4;
+import static airhacks.timeagent.agentcore.Requirement.Rn.R1_5;
 import airhacks.ConventionalDefaults;
 import airhacks.timeagent.agentcore.Requirement;
+import java.util.Map;
 import software.amazon.awscdk.CfnOutput;
 import software.amazon.awscdk.Stack;
 import software.amazon.awscdk.StackProps;
@@ -16,27 +18,47 @@ import software.amazon.awscdk.services.bedrockagentcore.RuntimeNetworkConfigurat
 import software.amazon.awscdk.services.bedrockagentcore.RuntimeProps;
 import software.amazon.awscdk.services.ecr.assets.DockerImageAssetOptions;
 import software.amazon.awscdk.services.ecr.assets.Platform;
+import software.amazon.awscdk.services.ssm.IStringParameter;
+import software.amazon.awscdk.services.ssm.SecureStringParameterAttributes;
+import software.amazon.awscdk.services.ssm.StringParameter;
 import software.constructs.Construct;
 
 public class AgentCoreStack extends Stack {
 
     static final String AGENT_CONTEXT_DIRECTORY = "../agent";
+    static final String API_KEY_PARAMETER_VARIABLE = "BEDROCK_API_KEY_PARAMETER";
 
-    @Requirement({R1_1, R1_2, R1_3, R1_4})
+    @Requirement({R1_1, R1_2, R1_3, R1_4, R1_5})
     public AgentCoreStack(Construct scope, String appName, StackProps stackProps) {
         super(scope, ConventionalDefaults.stackName(appName, "agentcore"), stackProps);
+        var apiKey = apiKeyParameter(appName);
         var runtime = new Runtime(this, "TimeAgentRuntime", RuntimeProps.builder()
                 .runtimeName(appName)
                 .agentRuntimeArtifact(agentImage())
                 .networkConfiguration(RuntimeNetworkConfiguration.usingPublicNetwork())
                 .protocolConfiguration(ProtocolType.HTTP)
+                .environmentVariables(Map.of(API_KEY_PARAMETER_VARIABLE, apiKey.getParameterArn()))
                 .build());
+        apiKey.grantRead(runtime);
         CfnOutput.Builder.create(this, "AgentRuntimeArn")
                 .value(runtime.getAgentRuntimeArn())
                 .build();
         CfnOutput.Builder.create(this, "AgentInvocationUri")
                 .value(invocationUri(runtime))
                 .build();
+    }
+
+    /// The LLM API key is a SecureString created outside of this stack (CloudFormation cannot create one):
+    /// `/<appName>/bedrock.api.key`. The runtime only learns the parameter's ARN and reads the value at startup.
+    IStringParameter apiKeyParameter(String appName) {
+        var attributes = SecureStringParameterAttributes.builder()
+                .parameterName(apiKeyParameterName(appName))
+                .build();
+        return StringParameter.fromSecureStringParameterAttributes(this, "BedrockApiKey", attributes);
+    }
+
+    public static String apiKeyParameterName(String appName) {
+        return "/%s/bedrock.api.key".formatted(appName);
     }
 
     /// The [InvokeAgentRuntime](https://docs.aws.amazon.com/bedrock-agentcore/latest/APIReference/API_InvokeAgentRuntime.html)
