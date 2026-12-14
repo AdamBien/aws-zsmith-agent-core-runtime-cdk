@@ -1,12 +1,12 @@
-# aws-java-agent-core-runtime-cdk
+# aws-zsmith-agent-core-runtime-cdk
 
-A minimalistic [AWS Bedrock AgentCore Runtime](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/agents-tools-runtime.html) agent implemented with plain Java 25 (zero dependencies, `jdk.httpserver`) and deployed as an ARM64 container image via AWS CDK.
+A minimalistic [AWS Bedrock AgentCore Runtime](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/agents-tools-runtime.html) agent implemented with [zsmith](https://github.com/AdamBien/zsmith), a zero-dependency Java 25 AI agent harness, and deployed as an ARM64 container image via AWS CDK.
 
-The sample agent answers every invocation with the current UTC time as JSON.
+The sample agent answers every invocation with the current UTC time, read from a `utc_time` tool and returned in zsmith's result envelope: `{"response":"…","status":"success"}`.
 
 ## Modules
 
-- [agent](agent/) — the runtime contract: `POST /invocations` and `GET /ping` on port 8080, packaged as `agent.jar` into an [Amazon Corretto 25](https://aws.amazon.com/corretto/) container image.
+- [agent](agent/) — a zsmith agent serving the runtime contract: `POST /invocations` and `GET /ping` on port 8080, packaged with zsmith (`com.airhacks:zsmith` from Maven Central) as a single `agent.jar` into an [Amazon Corretto 25](https://aws.amazon.com/corretto/) container image.
 - [cdk](cdk/) — Java CDK app provisioning a `bedrockagentcore.Runtime` from the agent's Dockerfile as a [container image asset](https://docs.aws.amazon.com/cdk/v2/guide/build-containers.html). Outputs the runtime ARN and the SigV4-signed invocation URI.
 - [agent-st](agent-st/) — system tests invoking the deployed runtime with the AWS SDK (`BedrockAgentCoreClient`).
 
