@@ -29,8 +29,8 @@ An invocation is answered with zsmith's result envelope: `{"response":"…","sta
 zsmith loads `app.properties` from the working directory, then `~/.zsmith/app.properties`, `~/.zsmith/timeagent/app.properties` and `./timeagent/app.properties`; `-D` system properties override all of them.
 
 - [app.properties](app.properties) holds the non-secret configuration and is copied into the container image. It allows the `utc_time` tool, because a server cannot confirm a tool call on stdin.
-- An LLM is required. Configure `anthropic.api.key` for the Anthropic API, or `llm.provider=bedrock`, `bedrock.region` and `bedrock.api.key` for Amazon Bedrock. Keep keys out of the committed `app.properties`.
+- An LLM is required. `app.properties` selects Amazon Bedrock (`llm.provider=bedrock`, `bedrock.region`, `claude.model`); for a local run pass the key with `-Dbedrock.api.key=...` or put it into `~/.zsmith/app.properties`. In a deployment the key is read from the Parameter Store. Keep keys out of the committed `app.properties`.
 
 ## Specification
 
-The capability spec lives in [package-info.java](src/main/java/airhacks/agent/runtime/package-info.java) ([sbce.space](https://sbce.space)).
+The capability specs live in the package docs of [runtime](src/main/java/airhacks/agent/runtime/package-info.java) and [secrets](src/main/java/airhacks/agent/secrets/package-info.java) ([sbce.space](https://sbce.space)).
