@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -26,7 +27,10 @@ import software.amazon.awssdk.services.bedrockagentcore.model.InvokeAgentRuntime
 public class TimeAgentIT {
 
     static final long CLOCK_TOLERANCE_MINUTES = 5;
-    static final String TIME_FIELD = "time";
+    static final String RESPONSE_FIELD = "response";
+    static final String STATUS_FIELD = "status";
+    static final String SUCCESS = "success";
+    static final Pattern ISO_INSTANT = Pattern.compile("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z");
 
     static Optional<String> agentArn;
     static BedrockAgentCoreClient client;
@@ -50,14 +54,11 @@ public class TimeAgentIT {
     }
 
     @Test
-    @DisplayName("R1.1 R1.2 R1.4 — invocation answers with the current UTC instant as JSON")
+    @DisplayName("R1.1 R1.2 R1.4 — invocation answers with the current UTC instant in ISO-8601")
     void invocationAnswersWithCurrentTime() {
         var content = invoke("""
                 {"prompt":"what time is it?"}""");
-        var timeResponse = jsonObject(content);
-        assertThat(timeResponse.keySet()).containsExactly(TIME_FIELD);
-        var time = Instant.parse(timeResponse.getString(TIME_FIELD));
-        assertThat(time).isCloseTo(Instant.now(), within(CLOCK_TOLERANCE_MINUTES, ChronoUnit.MINUTES));
+        assertAnswersWithCurrentTime(content);
     }
 
     @Test
@@ -65,7 +66,18 @@ public class TimeAgentIT {
     void malformedPayloadStillAnswersWithTime() {
         var content = invoke("""
                 {{{ not json at all""");
-        assertThat(jsonObject(content).keySet()).containsExactly(TIME_FIELD);
+        assertAnswersWithCurrentTime(content);
+    }
+
+    /// The agent answers in zsmith's AgentCore result envelope:
+    /// `{"response": "<model prose containing the instant>", "status": "success"}`.
+    static void assertAnswersWithCurrentTime(String content) {
+        var envelope = jsonObject(content);
+        assertThat(envelope.getString(STATUS_FIELD)).as(content).isEqualTo(SUCCESS);
+        var instant = ISO_INSTANT.matcher(envelope.getString(RESPONSE_FIELD));
+        assertThat(instant.find()).as("ISO-8601 UTC instant in: %s", content).isTrue();
+        assertThat(Instant.parse(instant.group()))
+                .isCloseTo(Instant.now(), within(CLOCK_TOLERANCE_MINUTES, ChronoUnit.MINUTES));
     }
 
     static JsonObject jsonObject(String content) {

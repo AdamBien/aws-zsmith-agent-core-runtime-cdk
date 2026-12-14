@@ -18,10 +18,10 @@ public interface DeployedAgent {
     String AGENT_ARN_OUTPUT = "AgentRuntimeArn";
     String AGENT_ARN_KEY = "agent.arn";
 
-    /// zcfg (`-Dagent.arn=…`, `./app.properties`, `~/.aws-java-agent-core-runtime-cdk/app.properties`)
+    /// zcfg (`-Dagent.arn=…`, `./app.properties`, `~/.aws-zsmith-agent-core-runtime-cdk/app.properties`)
     /// overrides the default source: the `cdk-outputs.json` that every `cdk deploy --outputs-file` writes.
     static Optional<String> agentArn() {
-        ZCfg.load("aws-java-agent-core-runtime-cdk");
+        ZCfg.load("aws-zsmith-agent-core-runtime-cdk");
         return Optional.ofNullable(ZCfg.string(AGENT_ARN_KEY))
                 .filter(arn -> !arn.isBlank())
                 .or(DeployedAgent::arnFromCdkOutputs);
