@@ -5,6 +5,8 @@ import static airhacks.timeagent.agentcore.Requirement.Rn.R1_2;
 import static airhacks.timeagent.agentcore.Requirement.Rn.R1_3;
 import static airhacks.timeagent.agentcore.Requirement.Rn.R1_4;
 import static airhacks.timeagent.agentcore.Requirement.Rn.R1_5;
+import static airhacks.timeagent.agentcore.Requirement.Rn.R1_6;
+import static airhacks.timeagent.agentcore.Requirement.Rn.R1_7;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
@@ -54,7 +56,9 @@ public class AgentCoreStackTest {
                 Arguments.of(R1_2, (BooleanSupplier) AgentCoreStackTest::targetsArm64),
                 Arguments.of(R1_3, (BooleanSupplier) AgentCoreStackTest::runsUnderExecutionRole),
                 Arguments.of(R1_4, (BooleanSupplier) AgentCoreStackTest::exposesRuntimeIdentityOutput),
-                Arguments.of(R1_5, (BooleanSupplier) AgentCoreStackTest::grantsAndAnnouncesApiKeyParameter));
+                Arguments.of(R1_5, (BooleanSupplier) AgentCoreStackTest::grantsAndAnnouncesApiKeyParameter),
+                Arguments.of(R1_6, (BooleanSupplier) AgentCoreStackTest::deliversTraces),
+                Arguments.of(R1_7, (BooleanSupplier) AgentCoreStackTest::deliversLogsToOwnedLogGroup));
     }
 
     static JsonNode runtimeResource() {
@@ -67,6 +71,18 @@ public class AgentCoreStackTest {
 
     static boolean isAgentRuntime(JsonNode resource) {
         return RUNTIME_TYPE.equals(resource.path("Type").asText());
+    }
+
+    static Stream<JsonNode> resourcesOfType(String type) {
+        return template.get("Resources").valueStream()
+                .filter(resource -> type.equals(resource.path("Type").asText()));
+    }
+
+    static boolean deliversFromRuntime(String logType) {
+        return resourcesOfType("AWS::Logs::DeliverySource")
+                .map(source -> source.path("Properties"))
+                .filter(source -> logType.equals(source.path("LogType").asText()))
+                .anyMatch(source -> source.path("ResourceArn").toString().contains("AgentRuntimeArn"));
     }
 
     static boolean declaresRuntimeWithContainerImage() {
@@ -99,5 +115,22 @@ public class AgentCoreStackTest {
                 .map(JsonNode::toString)
                 .anyMatch(policy -> policy.contains("ssm:GetParameter") && policy.contains(parameterName));
         return announced && granted;
+    }
+
+    static boolean deliversTraces() {
+        var toTracingService = resourcesOfType("AWS::Logs::DeliveryDestination")
+                .anyMatch(destination -> "XRAY".equals(destination.at("/Properties/DeliveryDestinationType").asText()));
+        return deliversFromRuntime("TRACES") && toTracingService;
+    }
+
+    static boolean deliversLogsToOwnedLogGroup() {
+        var logGroupName = AgentCoreStack.vendedLogGroupName("test");
+        var ownsLogGroup = resourcesOfType("AWS::Logs::LogGroup")
+                .anyMatch(logGroup -> logGroupName.equals(logGroup.at("/Properties/LogGroupName").asText()));
+        var toLogGroup = resourcesOfType("AWS::Logs::DeliveryDestination")
+                .anyMatch(destination -> destination.at("/Properties/DestinationResourceArn").toString().contains("Fn::GetAtt"));
+        return ownsLogGroup && toLogGroup
+                && deliversFromRuntime("APPLICATION_LOGS")
+                && deliversFromRuntime("USAGE_LOGS");
     }
 }

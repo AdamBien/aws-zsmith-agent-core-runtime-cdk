@@ -24,6 +24,12 @@ mvn test              # synthesis tests, no AWS account or Docker needed
 
 Stack outputs: `AgentRuntimeArn` (the runtime's identity) and `AgentInvocationUri` (the SigV4-authenticated HTTP endpoint for invoking the deployed agent).
 
+## Observability
+
+- Traces of every invocation are delivered to X-Ray. Enable [CloudWatch Transaction Search](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Enable-TransactionSearch.html) once per account to see them.
+- Application logs and usage logs are delivered to the log group `/aws/vendedlogs/bedrock-agentcore/timeagent` (one week retention, removed with the stack).
+- The container's stdout and stderr land in `/aws/bedrock-agentcore/runtimes/<runtime-id>-DEFAULT`.
+
 ## Configuration
 
 `app.properties` — `stack.props.region` pins the deployment region.

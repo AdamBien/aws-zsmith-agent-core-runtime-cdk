@@ -11,9 +11,13 @@
 /// - R1.3 — The BC shall run the runtime under a least-privilege execution role.
 /// - R1.4 — The BC shall expose the provisioned runtime's identity as a deployment output. _(why: the identity is needed to invoke the deployed agent)_
 /// - R1.5 — The BC shall grant the runtime read access to the LLM API key held in the secret parameter store and tell the runtime where to find it. _(why: the key must never be part of the image, the template, or the runtime's configuration)_
+/// - R1.6 — The BC shall deliver the traces of the runtime's invocations to the tracing service. _(why: a slow or failed invocation must be explainable without access to the running container)_
+/// - R1.7 — The BC shall deliver the runtime's application logs and usage logs to a log group that the BC owns. _(why: the log group is removed with the runtime and its retention is under the BC's control)_
 ///
 /// ## Out of scope
 /// - Building the agent jar — owned by the `agent` module's build.
 /// - Invoking the deployed agent.
+/// - Enabling the account-wide trace search — an operator switches it on once per account, outside of the infrastructure code.
+/// - Traces and events from inside the agent process.
 /// - Creating the API key parameter — a SecureString is created by an operator, outside of the infrastructure code.
 package airhacks.timeagent.agentcore;
