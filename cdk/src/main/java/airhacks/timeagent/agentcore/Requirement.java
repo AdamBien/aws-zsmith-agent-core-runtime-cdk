@@ -1,0 +1,46 @@
+package airhacks.timeagent.agentcore;
+
+import java.lang.annotation.Documented;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+
+/// Generated from the capability spec in [airhacks.timeagent.agentcore] — do not edit.
+/// Marks the boundary method, stack constructor, or test that realizes the given requirement statements.
+@Documented
+@Target({ElementType.METHOD, ElementType.CONSTRUCTOR})
+@Retention(RetentionPolicy.RUNTIME)
+public @interface Requirement {
+
+    /// One constant per statement id in the spec's `## Requirements`.
+    enum Rn {
+        /// When the infrastructure is synthesized, the BC shall declare an agent runtime hosting the agent's container image.
+        R1_1("R1.1", "When the infrastructure is synthesized, the BC shall declare an agent runtime hosting the agent's container image."),
+        /// The BC shall target ARM64 for the agent's container image.
+        R1_2("R1.2", "The BC shall target ARM64 for the agent's container image."),
+        /// The BC shall run the runtime under a least-privilege execution role.
+        R1_3("R1.3", "The BC shall run the runtime under a least-privilege execution role."),
+        /// The BC shall expose the provisioned runtime's identity as a deployment output.
+        R1_4("R1.4", "The BC shall expose the provisioned runtime's identity as a deployment output.");
+
+        private final String id;
+        private final String statement;
+
+        Rn(String id, String statement) {
+            this.id = id;
+            this.statement = statement;
+        }
+
+        public String statement() {
+            return statement;
+        }
+
+        @Override
+        public String toString() {
+            return id;
+        }
+    }
+
+    Rn[] value();
+}

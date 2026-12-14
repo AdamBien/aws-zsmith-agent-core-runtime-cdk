@@ -1,0 +1,59 @@
+package airhacks.timeagent.agentcore.boundary;
+
+import static airhacks.timeagent.agentcore.Requirement.Rn.R1_1;
+import static airhacks.timeagent.agentcore.Requirement.Rn.R1_2;
+import static airhacks.timeagent.agentcore.Requirement.Rn.R1_3;
+import static airhacks.timeagent.agentcore.Requirement.Rn.R1_4;
+import airhacks.ConventionalDefaults;
+import airhacks.timeagent.agentcore.Requirement;
+import software.amazon.awscdk.CfnOutput;
+import software.amazon.awscdk.Stack;
+import software.amazon.awscdk.StackProps;
+import software.amazon.awscdk.services.bedrockagentcore.AgentRuntimeArtifact;
+import software.amazon.awscdk.services.bedrockagentcore.ProtocolType;
+import software.amazon.awscdk.services.bedrockagentcore.Runtime;
+import software.amazon.awscdk.services.bedrockagentcore.RuntimeNetworkConfiguration;
+import software.amazon.awscdk.services.bedrockagentcore.RuntimeProps;
+import software.amazon.awscdk.services.ecr.assets.DockerImageAssetOptions;
+import software.amazon.awscdk.services.ecr.assets.Platform;
+import software.constructs.Construct;
+
+public class AgentCoreStack extends Stack {
+
+    static final String AGENT_CONTEXT_DIRECTORY = "../agent";
+
+    @Requirement({R1_1, R1_2, R1_3, R1_4})
+    public AgentCoreStack(Construct scope, String appName, StackProps stackProps) {
+        super(scope, ConventionalDefaults.stackName(appName, "agentcore"), stackProps);
+        var runtime = new Runtime(this, "TimeAgentRuntime", RuntimeProps.builder()
+                .runtimeName(appName)
+                .agentRuntimeArtifact(agentImage())
+                .networkConfiguration(RuntimeNetworkConfiguration.usingPublicNetwork())
+                .protocolConfiguration(ProtocolType.HTTP)
+                .build());
+        CfnOutput.Builder.create(this, "AgentRuntimeArn")
+                .value(runtime.getAgentRuntimeArn())
+                .build();
+        CfnOutput.Builder.create(this, "AgentInvocationUri")
+                .value(invocationUri(runtime))
+                .build();
+    }
+
+    /// The [InvokeAgentRuntime](https://docs.aws.amazon.com/bedrock-agentcore/latest/APIReference/API_InvokeAgentRuntime.html)
+    /// data-plane endpoint; the runtime ARN is URL-encoded into the path. Requests require SigV4 auth.
+    String invocationUri(Runtime runtime) {
+        var encodedRuntimeArn = "arn%3Aaws%3Abedrock-agentcore%3A" + getRegion() + "%3A" + getAccount()
+                + "%3Aruntime%2F" + runtime.getAgentRuntimeId();
+        return "https://bedrock-agentcore." + getRegion() + ".amazonaws.com/runtimes/"
+                + encodedRuntimeArn + "/invocations?qualifier=DEFAULT";
+    }
+
+    /// Packaged as a [CDK container image asset](https://docs.aws.amazon.com/cdk/v2/guide/build-containers.html):
+    /// the image is built from the agent module's Dockerfile during deployment and pushed to the bootstrap ECR repository.
+    static AgentRuntimeArtifact agentImage() {
+        var arm64 = DockerImageAssetOptions.builder()
+                .platform(Platform.LINUX_ARM64)
+                .build();
+        return AgentRuntimeArtifact.fromAsset(AGENT_CONTEXT_DIRECTORY, arm64);
+    }
+}
