@@ -43,6 +43,7 @@ public class TimeAgentIT {
     /// `{"response": "<model prose containing the instant>", "status": "success"}`.
     static void assertAnswersWithCurrentTime(String content) {
         var envelope = jsonObject(content);
+        IO.println(envelope);
         assertThat(envelope.getString(STATUS_FIELD)).as(content).isEqualTo(SUCCESS);
         var instant = ISO_INSTANT.matcher(envelope.getString(RESPONSE_FIELD));
         assertThat(instant.find()).as("ISO-8601 UTC instant in: %s", content).isTrue();
