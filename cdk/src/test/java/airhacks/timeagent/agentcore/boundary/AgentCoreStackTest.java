@@ -23,6 +23,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import airhacks.timeagent.agentcore.Requirement;
+import airhacks.timeagent.agentcore.control.ApiKeys;
+import airhacks.timeagent.agentcore.control.Memories;
+import airhacks.timeagent.agentcore.control.VendedLogs;
 import software.amazon.awscdk.App;
 import software.amazon.awscdk.StackProps;
 
@@ -110,9 +113,9 @@ public class AgentCoreStackTest {
     }
 
     static boolean grantsAndAnnouncesApiKeyParameter() {
-        var parameterName = AgentCoreStack.apiKeyParameterName("test").substring(1);
+        var parameterName = ApiKeys.parameterName("test").substring(1);
         var announced = runtimeResource()
-                .at("/Properties/EnvironmentVariables/" + AgentCoreStack.API_KEY_PARAMETER_VARIABLE)
+                .at("/Properties/EnvironmentVariables/" + ApiKeys.PARAMETER_VARIABLE)
                 .toString()
                 .contains(parameterName);
         var granted = template.get("Resources").valueStream()
@@ -129,7 +132,7 @@ public class AgentCoreStackTest {
     }
 
     static boolean deliversLogsToOwnedLogGroup() {
-        var logGroupName = AgentCoreStack.vendedLogGroupName("test");
+        var logGroupName = VendedLogs.logGroupName("test");
         var ownsLogGroup = resourcesOfType("AWS::Logs::LogGroup")
                 .anyMatch(logGroup -> logGroupName.equals(logGroup.at("/Properties/LogGroupName").asText()));
         var toLogGroup = resourcesOfType("AWS::Logs::DeliveryDestination")
@@ -141,12 +144,12 @@ public class AgentCoreStackTest {
 
     static boolean provisionsMemoryWithRetention() {
         return resourcesOfType(MEMORY_TYPE)
-                .anyMatch(memory -> memory.at("/Properties/EventExpiryDuration").asInt() == AgentCoreStack.EVENT_RETENTION_DAYS);
+                .anyMatch(memory -> memory.at("/Properties/EventExpiryDuration").asInt() == Memories.EVENT_RETENTION_DAYS);
     }
 
     static boolean grantsAndAnnouncesMemory() {
         var announced = runtimeResource()
-                .at("/Properties/EnvironmentVariables/" + AgentCoreStack.MEMORY_ARN_VARIABLE)
+                .at("/Properties/EnvironmentVariables/" + Memories.ARN_VARIABLE)
                 .toString()
                 .contains("MemoryArn");
         var policies = resourcesOfType("AWS::IAM::Policy")
