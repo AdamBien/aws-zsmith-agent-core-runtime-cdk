@@ -7,12 +7,65 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.bedrockagentcore.BedrockAgentCoreClient;
+import software.amazon.awssdk.services.bedrockagentcore.model.InvokeAgentRuntimeRequest;
 
-/// Resolves the coordinates of the deployed agent runtime.
+/// Resolves the coordinates of the deployed agent runtime and invokes it through the
+/// AgentCore Runtime data plane.
 public interface DeployedAgent {
+
+    Map<String, BedrockAgentCoreClient> CLIENTS = new ConcurrentHashMap<>();
+
+    /// @param sessionId the runtime session id echoed by AgentCore
+    /// @param content the raw response body
+    record Answer(String sessionId, String content) {
+    }
+
+    /// Invokes the agent in a new runtime session created by AgentCore.
+    static Answer invoke(String payload) {
+        return invoke(null, payload);
+    }
+
+    /// Invokes the agent in the given runtime session; AgentCore requires at least 33 characters.
+    static Answer invoke(String sessionId, String payload) {
+        var arn = requireDeployment();
+        var request = InvokeAgentRuntimeRequest.builder()
+                .agentRuntimeArn(arn)
+                .runtimeSessionId(sessionId)
+                .payload(SdkBytes.fromUtf8String(payload))
+                .contentType("application/json")
+                .build();
+        try (var response = client(arn).invokeAgentRuntime(request)) {
+            var content = new String(response.readAllBytes(), StandardCharsets.UTF_8);
+            return new Answer(response.response().runtimeSessionId(), content);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /// Skips the calling test without a deployment. The skip only registers on the test's own
+    /// thread: call it directly before invoking from other threads.
+    static String requireDeployment() {
+        var arn = agentArn();
+        assumeTrue(arn.isPresent(),
+                "no cdk deployment outputs (../cdk/target/cdk-outputs.json) and agent.arn not configured — deploy first or pass -Dagent.arn");
+        return arn.get();
+    }
+
+    static BedrockAgentCoreClient client(String agentArn) {
+        return CLIENTS.computeIfAbsent(agentArn, arn -> BedrockAgentCoreClient.builder()
+                .region(region(arn))
+                .build());
+    }
 
     Path CDK_OUTPUTS = Path.of("../cdk/target/cdk-outputs.json");
     String AGENT_ARN_OUTPUT = "AgentRuntimeArn";
