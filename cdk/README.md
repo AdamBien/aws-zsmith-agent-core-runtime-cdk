@@ -22,6 +22,8 @@ cdk bootstrap aws://[ACCOUNT_ID]/eu-central-1
 mvn test              # synthesis tests, no AWS account or Docker needed
 ```
 
+The stack also provisions an AgentCore `Memory` (events only, 30 days retention), grants the runtime write and read access to its events, and passes its ARN to the container as `AGENTCORE_MEMORY_ARN`.
+
 Stack outputs: `AgentRuntimeArn` (the runtime's identity) and `AgentInvocationUri` (the SigV4-authenticated HTTP endpoint for invoking the deployed agent).
 
 ## Observability

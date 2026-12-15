@@ -28,7 +28,11 @@ public @interface Requirement {
         /// The BC shall deliver the traces of the runtime's invocations to the tracing service.
         R1_6("R1.6", "The BC shall deliver the traces of the runtime's invocations to the tracing service."),
         /// The BC shall deliver the runtime's application logs and usage logs to a log group that the BC owns.
-        R1_7("R1.7", "The BC shall deliver the runtime's application logs and usage logs to a log group that the BC owns.");
+        R1_7("R1.7", "The BC shall deliver the runtime's application logs and usage logs to a log group that the BC owns."),
+        /// The BC shall provision a memory that keeps the agent's events for 30 days.
+        R1_8("R1.8", "The BC shall provision a memory that keeps the agent's events for 30 days."),
+        /// The BC shall grant the runtime write and read access to the events of the memory and tell the runtime where to find it.
+        R1_9("R1.9", "The BC shall grant the runtime write and read access to the events of the memory and tell the runtime where to find it.");
 
         private final String id;
         private final String statement;

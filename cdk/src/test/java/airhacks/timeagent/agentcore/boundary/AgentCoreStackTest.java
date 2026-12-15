@@ -7,6 +7,8 @@ import static airhacks.timeagent.agentcore.Requirement.Rn.R1_4;
 import static airhacks.timeagent.agentcore.Requirement.Rn.R1_5;
 import static airhacks.timeagent.agentcore.Requirement.Rn.R1_6;
 import static airhacks.timeagent.agentcore.Requirement.Rn.R1_7;
+import static airhacks.timeagent.agentcore.Requirement.Rn.R1_8;
+import static airhacks.timeagent.agentcore.Requirement.Rn.R1_9;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
@@ -28,6 +30,7 @@ public class AgentCoreStackTest {
 
     static final ObjectMapper JSON = new ObjectMapper();
     static final String RUNTIME_TYPE = "AWS::BedrockAgentCore::Runtime";
+    static final String MEMORY_TYPE = "AWS::BedrockAgentCore::Memory";
 
     static JsonNode template;
     static String assetManifest;
@@ -58,7 +61,9 @@ public class AgentCoreStackTest {
                 Arguments.of(R1_4, (BooleanSupplier) AgentCoreStackTest::exposesRuntimeIdentityOutput),
                 Arguments.of(R1_5, (BooleanSupplier) AgentCoreStackTest::grantsAndAnnouncesApiKeyParameter),
                 Arguments.of(R1_6, (BooleanSupplier) AgentCoreStackTest::deliversTraces),
-                Arguments.of(R1_7, (BooleanSupplier) AgentCoreStackTest::deliversLogsToOwnedLogGroup));
+                Arguments.of(R1_7, (BooleanSupplier) AgentCoreStackTest::deliversLogsToOwnedLogGroup),
+                Arguments.of(R1_8, (BooleanSupplier) AgentCoreStackTest::provisionsMemoryWithRetention),
+                Arguments.of(R1_9, (BooleanSupplier) AgentCoreStackTest::grantsAndAnnouncesMemory));
     }
 
     static JsonNode runtimeResource() {
@@ -132,5 +137,24 @@ public class AgentCoreStackTest {
         return ownsLogGroup && toLogGroup
                 && deliversFromRuntime("APPLICATION_LOGS")
                 && deliversFromRuntime("USAGE_LOGS");
+    }
+
+    static boolean provisionsMemoryWithRetention() {
+        return resourcesOfType(MEMORY_TYPE)
+                .anyMatch(memory -> memory.at("/Properties/EventExpiryDuration").asInt() == AgentCoreStack.EVENT_RETENTION_DAYS);
+    }
+
+    static boolean grantsAndAnnouncesMemory() {
+        var announced = runtimeResource()
+                .at("/Properties/EnvironmentVariables/" + AgentCoreStack.MEMORY_ARN_VARIABLE)
+                .toString()
+                .contains("MemoryArn");
+        var policies = resourcesOfType("AWS::IAM::Policy")
+                .map(JsonNode::toString)
+                .filter(policy -> policy.contains("MemoryArn"))
+                .toList();
+        var writes = policies.stream().anyMatch(policy -> policy.contains("bedrock-agentcore:CreateEvent"));
+        var reads = policies.stream().anyMatch(policy -> policy.contains("bedrock-agentcore:ListEvents"));
+        return announced && writes && reads;
     }
 }
